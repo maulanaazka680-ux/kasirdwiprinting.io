@@ -2528,6 +2528,30 @@
             const end = document.getElementById('lap-end').value;
             const q = (document.getElementById('lap-search').value || '').trim().toLowerCase();
 
+            // Samakan sumber data order & pengeluaran dengan tab Pesanan / Dashboard
+            const allOrders = Array.isArray(db && db.orders) ? db.orders : [];
+            const orders = allOrders.filter(o => {
+                const orderDate = o.date || o.dateKey || '';
+                const matchesQuery = !q
+                    || String(o.id || '').toLowerCase().includes(q)
+                    || String(o.customer || '').toLowerCase().includes(q)
+                    || String(o.cashierName || '').toLowerCase().includes(q);
+                if (q) return matchesQuery;
+                if (start && orderDate < start) return false;
+                if (end && orderDate > end) return false;
+                return true;
+            });
+
+            const allExpenses = Array.isArray(db && db.expenses) ? db.expenses : [];
+            const expenses = allExpenses.filter(e => {
+                const expDate = e.date || e.dateKey || '';
+                if (!isAdmin && e.userId !== currentUser.id) return false;
+                if (q) return String(e.desc || '').toLowerCase().includes(q) || String(e.userName || '').toLowerCase().includes(q);
+                if (start && expDate < start) return false;
+                if (end && expDate > end) return false;
+                return true;
+            });
+
             // Hitung omzet berdasarkan pemisahan akun (Cash ke kasir order, DP ke penerima DP, pelunasan ke kasir pelunasan)
             let omzet = 0;
             orders.forEach(o => {
@@ -2556,7 +2580,7 @@
                 }
             });
             const exp = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
-            const piutang = orders.reduce((s, o) => s + (o.remaining || 0), 0);
+            const piutang = orders.reduce((s, o) => s + (Number(o.remaining) || 0), 0);
 
             document.getElementById('lap-omzet').textContent = formatRp(omzet);
             document.getElementById('lap-expense').textContent = formatRp(exp);
