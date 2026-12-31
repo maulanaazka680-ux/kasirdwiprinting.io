@@ -815,6 +815,11 @@
                 <button type="button" id="tab-btn-nota" onclick="switchReceiptView('nota')" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition-all">Nota Thermal 58mm</button>
                 <button type="button" id="tab-btn-invoice" onclick="switchReceiptView('invoice')" class="flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition-all">Invoice Modern</button>
             </div>
+            <!-- Area Preview Nota & Invoice (wajib ada agar modal interaktif & tidak memblokir klik) -->
+            <div class="flex-1 overflow-y-auto p-4 bg-slate-100/80">
+                <div id="receipt-content" class="bg-white mx-auto p-4 rounded-xl border border-slate-200 shadow-sm text-[11px] font-mono text-slate-900" style="max-width:260px;"></div>
+                <div id="invoice-preview-content" class="hidden flex justify-center"></div>
+            </div>
             <div class="p-3 border-t border-slate-200 bg-white grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <button onclick="openBluetoothPrintPopup()" class="py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 shadow-sm">
                     <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak 55mm
@@ -847,6 +852,9 @@
         let collapsedLapDates = {};
         let activeEmpModalId = null;
         let empFilterMode = 'today';
+        let isSaving = false;
+        let lastServerUpdatedAt = '';
+        let syncTimerId = null;
 
         function formatRp(num) {
             return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
@@ -965,46 +973,96 @@
                 db.settings = db.store;
                 db.orders.forEach(o => { if (!o.dateKey && o.date) o.dateKey = o.date; });
                 db.expenses.forEach(e => { if (!e.dateKey && e.date) e.dateKey = e.date; });
+                db.updatedAt = new Date().toISOString();
 
                 localStorage.setItem(DB_KEY, JSON.stringify(db));
             } catch (e) {
                 showToast('Gagal menyimpan data lokal (memori penuh).', 'error');
             }
-            // Otomatis kirim ke Google Apps Script jika dijalankan di Web App GAS
+
+            const payload = JSON.stringify(db);
+            const syncEl = document.getElementById('sync-text');
+
+            // 1. Jika dijalankan di dalam Google Apps Script Web App
             if (typeof google !== 'undefined' && google.script && google.script.run) {
-                const syncEl = document.getElementById('sync-text');
+                isSaving = true;
                 if (syncEl) syncEl.textContent = 'Menyimpan...';
                 google.script.run
-                    .withSuccessHandler(() => {
+                    .withSuccessHandler((resStr) => {
+                        isSaving = false;
+                        try {
+                            const res = JSON.parse(resStr);
+                            if (res && res.updatedAt) lastServerUpdatedAt = res.updatedAt;
+                        } catch (e) {}
                         if (syncEl) syncEl.textContent = 'Tersinkronisasi (Cloud)';
                     })
                     .withFailureHandler(() => {
+                        isSaving = false;
                         if (syncEl) syncEl.textContent = 'Gagal Sinkron (Lokal)';
                     })
-                    .saveAppData(JSON.stringify(db));
+                    .saveAppData(payload);
+                return;
+            }
+
+            // 2. Jika dijalankan di GitHub Pages / luar GAS dengan URL Web App (/exec)
+            const syncUrl = String((db.store && db.store.syncUrl) || '').trim();
+            if (syncUrl && syncUrl.includes('script.google.com')) {
+                isSaving = true;
+                if (syncEl) syncEl.textContent = 'Sinkron ke Sheets...';
+                fetch(syncUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: payload
+                }).then(() => {
+                    isSaving = false;
+                    if (syncEl) syncEl.textContent = 'Tersinkronisasi (Sheets)';
+                }).catch(() => {
+                    isSaving = false;
+                    if (syncEl) syncEl.textContent = 'Gagal Sinkron (Lokal)';
+                });
             }
         }
 
+        function applyServerData(serverData, updatedAt, silent) {
+            if (!serverData || typeof serverData !== 'object') return;
+            if (updatedAt && updatedAt === lastServerUpdatedAt && silent) return;
+            const localSyncUrl = db && db.store ? db.store.syncUrl : '';
+            db = serverData;
+            if (!db.store && db.settings) db.store = db.settings;
+            if (!db.store) db.store = defaultDB().store;
+            if (localSyncUrl && !db.store.syncUrl) db.store.syncUrl = localSyncUrl;
+            if (updatedAt) lastServerUpdatedAt = updatedAt;
+            localStorage.setItem(DB_KEY, JSON.stringify(db));
+            applyStoreBranding();
+            populateLoginUsers();
+            if (currentUser) {
+                renderDashboard();
+                const activeTab = document.querySelector('.tab-content:not(.hidden)');
+                if (activeTab && activeTab.id === 'tab-pesanan') renderOrders();
+                if (activeTab && activeTab.id === 'tab-laporan') renderLaporan();
+            }
+            const syncEl = document.getElementById('sync-text');
+            if (syncEl) syncEl.textContent = 'Sinkron ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            if (!silent) showToast('Data berhasil disinkronkan!', 'success');
+        }
+
         function syncWithServer(silent = false) {
+            if (isSaving) return;
+            const syncEl = document.getElementById('sync-text');
+
+            // 1. Google Apps Script Web App
             if (typeof google !== 'undefined' && google.script && google.script.run) {
-                const syncEl = document.getElementById('sync-text');
-                if (syncEl) syncEl.textContent = 'Memuat data...';
+                if (!silent && syncEl) syncEl.textContent = 'Memuat data...';
                 google.script.run
                     .withSuccessHandler((resStr) => {
                         try {
                             const res = JSON.parse(resStr);
                             if (res && res.ok && res.data) {
-                                db = res.data;
-                                if (!db.store && db.settings) db.store = db.settings;
-                                localStorage.setItem(DB_KEY, JSON.stringify(db));
-                                applyStoreBranding();
-                                populateLoginUsers();
-                                if (currentUser) renderDashboard();
-                                if (syncEl) syncEl.textContent = 'Tersinkronisasi (Cloud)';
-                                if (!silent) showToast('Data berhasil disinkronkan dari Google Sheets.', 'success');
-                            } else {
+                                applyServerData(res.data, res.updatedAt, silent);
+                            } else if (!silent) {
                                 saveDB();
-                                if (!silent) showToast('Data lokal diunggah ke Google Sheets.', 'info');
+                                showToast('Data lokal diunggah ke Google Sheets.', 'info');
                             }
                         } catch (e) {
                             if (!silent) showToast('Gagal membaca data server.', 'error');
@@ -1015,10 +1073,34 @@
                         if (!silent) showToast('Gagal terhubung ke Google Sheets.', 'error');
                     })
                     .loadAppData();
-            } else {
-                saveDB();
-                if (!silent) showToast('Data tersimpan di penyimpanan lokal browser.', 'success');
+                return;
             }
+
+            // 2. GitHub Pages -> endpoint Web App GAS (?action=load) atau raw JSON GitHub
+            const syncUrl = String((db.store && db.store.syncUrl) || '').trim();
+            if (syncUrl) {
+                const loadUrl = syncUrl.includes('script.google.com')
+                    ? (syncUrl + (syncUrl.includes('?') ? '&' : '?') + 'action=load&t=' + Date.now())
+                    : (syncUrl + (syncUrl.includes('?') ? '&' : '?') + 't=' + Date.now());
+                if (!silent && syncEl) syncEl.textContent = 'Memuat data...';
+                fetch(loadUrl, { cache: 'no-store' })
+                    .then(r => r.json())
+                    .then(res => {
+                        if (res && res.ok && res.data) {
+                            applyServerData(res.data, res.updatedAt, silent);
+                        } else if (res && res.orders && res.store) {
+                            applyServerData(res, res.updatedAt || '', silent);
+                        }
+                    })
+                    .catch(() => {
+                        if (syncEl) syncEl.textContent = 'Mode Lokal (GitHub)';
+                        if (!silent) showToast('Gagal memuat dari URL sinkron.', 'warning');
+                    });
+                return;
+            }
+
+            saveDB();
+            if (!silent) showToast('Data tersimpan di penyimpanan lokal browser.', 'success');
         }
 
         function applyStoreBranding() {
@@ -1656,9 +1738,23 @@
         }
 
         function changeCartQty(idx, delta) {
+            if (!cart[idx]) return;
             cart[idx].qty += delta;
             if (cart[idx].qty <= 0) cart.splice(idx, 1);
             renderCart();
+        }
+
+        function setCartQtyDirect(idx, val) {
+            if (!cart[idx]) return;
+            const num = parseInt(val, 10);
+            if (isNaN(num)) return;
+            if (num <= 0) {
+                cart.splice(idx, 1);
+            } else {
+                cart[idx].qty = num;
+            }
+            renderCart();
+            updateCartTotals();
         }
 
         function removeCartItem(idx) {
@@ -1688,10 +1784,13 @@
                             <div class="text-[10px] text-slate-500">${formatRp(item.price)} x ${item.qty} = <b class="text-blue-600">${formatRp(item.price * item.qty)}</b></div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            <button onclick="changeCartQty(${idx}, -1)" class="w-6 h-6 rounded bg-white border border-slate-300 font-bold">-</button>
-                            <span class="w-6 text-center font-bold">${item.qty}</span>
-                            <button onclick="changeCartQty(${idx}, 1)" class="w-6 h-6 rounded bg-white border border-slate-300 font-bold">+</button>
-                            <button onclick="removeCartItem(${idx})" class="ml-1 text-rose-500 hover:text-rose-700"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                            <button type="button" onclick="changeCartQty(${idx}, -1)" class="w-6 h-6 rounded bg-white border border-slate-300 font-bold">-</button>
+                            <input type="number" min="1" value="${item.qty}"
+                                onchange="setCartQtyDirect(${idx}, this.value)"
+                                onkeydown="if(event.key==='Enter'){setCartQtyDirect(${idx}, this.value); this.blur();}"
+                                class="w-12 text-center font-bold bg-white border border-slate-300 rounded py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+                            <button type="button" onclick="changeCartQty(${idx}, 1)" class="w-6 h-6 rounded bg-white border border-slate-300 font-bold">+</button>
+                            <button type="button" onclick="removeCartItem(${idx})" class="ml-1 text-rose-500 hover:text-rose-700"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
                         </div>
                     </div>`).join('');
                 document.getElementById('btn-save-pay').disabled = false;
@@ -1797,12 +1896,12 @@
             showToast(`Pelanggan "${name}" berhasil disimpan.`, 'success');
         }
 
-        function renderCustomerDatalist() {
-            const dl = document.getElementById('customer-datalist');
-            if (!dl) return;
-            dl.innerHTML = db.customers
-                .map(c => `<option value="${String(c.name || '').replace(/"/g, '&quot;')}"></option>`)
-                .join('');
+        function togglePiutangBox() {
+            piutangExpanded = !piutangExpanded;
+            const listEl = document.getElementById('piutang-list');
+            const iconEl = document.getElementById('piutang-toggle-icon');
+            if (listEl) listEl.classList.toggle('hidden', !piutangExpanded);
+            if (iconEl) iconEl.textContent = piutangExpanded ? '▾' : '▸';
         }
 
         function toggleOrderDateGroup(dateStr) {
@@ -2646,10 +2745,16 @@
             updateClock();
             setInterval(updateClock, 1000);
             lucide.createIcons();
-            // Tarik data terbaru dari Google Sheets saat dibuka & sinkron otomatis tiap 25 detik
-            if (typeof google !== 'undefined' && google.script && google.script.run) {
+            // Tarik data terbaru saat dibuka & sinkron otomatis tiap 5 detik (GAS Web App atau URL Sinkron GitHub)
+            const hasGas = typeof google !== 'undefined' && google.script && google.script.run;
+            const hasSyncUrl = Boolean(db && db.store && String(db.store.syncUrl || '').trim());
+            if (hasGas || hasSyncUrl) {
                 syncWithServer(true);
-                setInterval(() => syncWithServer(true), 25000);
+                if (syncTimerId) clearInterval(syncTimerId);
+                syncTimerId = setInterval(() => syncWithServer(true), 5000);
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden) syncWithServer(true);
+                });
             }
         });
     </script>
