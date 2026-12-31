@@ -294,7 +294,7 @@
                         <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
                         <input type="text" id="kasir-search" oninput="renderKasirQuickSearch()" onfocus="renderKasirQuickSearch()" placeholder="Cari produk / layanan..."
                             class="w-full pl-10 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20">
-                        <div id="kasir-quick-results" class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+                        <div id="kasir-quick-results" class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
                     </div>
 
                     <!-- Tombol Aksi Cepat -->
@@ -1705,40 +1705,41 @@
             body.innerHTML = html;
         }
 
-        // ================= KASIR =================
-        function renderKasirStats() {
-            const today = getTodayStr();
-            const myTrx = db.orders.filter(o => o.date === today && o.cashierId === currentUser.id).length;
-            const activePiutang = db.orders.reduce((s, o) => s + (o.remaining || 0), 0);
-            const trxEl = document.getElementById('kasir-my-trx-count');
-            const piutangEl = document.getElementById('kasir-active-piutang');
-            if (trxEl) trxEl.textContent = myTrx;
-            if (piutangEl) piutangEl.textContent = formatRp(activePiutang);
+        function matchesProductSearch(product, query) {
+            if (!product) return false;
+            const raw = String(query || '').trim().toLowerCase();
+            if (!raw) return true;
+            const haystack = [
+                product.name,
+                product.cat,
+                product.category,
+                product.unit
+            ].map(v => String(v || '').toLowerCase()).join(' ');
+            const tokens = raw.split(/\s+/).filter(Boolean);
+            return tokens.every(token => haystack.includes(token));
         }
 
         function renderKasirQuickSearch() {
             const inputEl = document.getElementById('kasir-search');
             const box = document.getElementById('kasir-quick-results');
             if (!inputEl || !box) return;
-            const q = (inputEl.value || '').trim().toLowerCase();
+            const q = String(inputEl.value || '').trim();
             if (!q) {
                 box.classList.add('hidden');
                 return;
             }
-            const filtered = db.products.filter(p =>
-                String(p.name || '').toLowerCase().includes(q) ||
-                String(p.cat || '').toLowerCase().includes(q)
-            );
+            const products = Array.isArray(db && db.products) ? db.products : [];
+            const filtered = products.filter(p => matchesProductSearch(p, q));
             if (!filtered.length) {
-                box.innerHTML = `<div class="p-4 text-xs text-slate-400 text-center">Produk tidak ditemukan. Gunakan tombol Input Manual.</div>`;
+                box.innerHTML = `<div class="p-4 text-xs text-slate-400 text-center">Produk "${q.replace(/</g, '&lt;')}" tidak ditemukan. Gunakan tombol Input Manual.</div>`;
             } else {
                 box.innerHTML = filtered.map(p => `
-                    <button type="button" data-prod-id="${p.id}" class="kasir-quick-item w-full px-4 py-3 text-left hover:bg-blue-50 flex items-center justify-between transition-colors">
-                        <div>
-                            <div class="text-xs font-bold text-slate-800">${p.name}</div>
-                            <div class="text-[10px] text-slate-400">${p.cat} • /${p.unit}</div>
+                    <button type="button" data-prod-id="${p.id}" class="kasir-quick-item w-full px-4 py-3 text-left hover:bg-blue-50 flex items-center justify-between gap-2 transition-colors">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-slate-800 truncate">${p.name || '-'}</div>
+                            <div class="text-[10px] text-slate-400">${p.cat || p.category || 'Umum'} • /${p.unit || 'pcs'}</div>
                         </div>
-                        <span class="text-xs font-extrabold text-blue-600">${formatRp(p.price)}</span>
+                        <span class="text-xs font-extrabold text-blue-600 shrink-0">${formatRp(p.price)}</span>
                     </button>`).join('');
 
                 box.querySelectorAll('.kasir-quick-item').forEach(btn => {
@@ -1755,9 +1756,11 @@
 
         // ================= KASIR =================
         function renderKasirProducts() {
-            const q = (document.getElementById('kasir-search').value || '').toLowerCase();
-            const filtered = db.products.filter(p => p.name.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q));
+            const q = String((document.getElementById('kasir-search') && document.getElementById('kasir-search').value) || '').trim();
+            const products = Array.isArray(db && db.products) ? db.products : [];
+            const filtered = products.filter(p => matchesProductSearch(p, q));
             const grid = document.getElementById('kasir-product-grid');
+            if (!grid) return;
             if (!filtered.length) {
                 grid.innerHTML = `<div class="col-span-full text-center text-slate-400 text-xs py-12">Produk tidak ditemukan.</div>`;
                 return;
@@ -1765,12 +1768,12 @@
             grid.innerHTML = filtered.map(p => `
                 <button onclick="addToCart('${p.id}')" class="card-modern group bg-white rounded-2xl p-4 border border-slate-200/80 hover:border-blue-400 text-left flex flex-col justify-between relative overflow-hidden active:scale-[0.98]">
                     <div class="w-full">
-                        <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-700 transition-colors">${p.cat}</span>
+                        <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-700 transition-colors">${p.cat || p.category || 'Umum'}</span>
                         <h4 class="font-bold text-slate-800 text-xs mt-2.5 leading-snug group-hover:text-blue-700 transition-colors">${p.name}</h4>
                     </div>
                     <div class="mt-4 flex items-baseline justify-between pt-2.5 border-t border-slate-100">
                         <span class="text-sm font-extrabold text-blue-600">${formatRp(p.price)}</span>
-                        <span class="text-[10px] font-medium text-slate-400">/${p.unit}</span>
+                        <span class="text-[10px] font-medium text-slate-400">/${p.unit || 'pcs'}</span>
                     </div>
                 </button>`).join('');
         }
@@ -2343,13 +2346,20 @@
 
         // ================= PRODUK =================
         function renderProductsTable() {
-            const q = (document.getElementById('prod-search').value || '').toLowerCase();
-            const list = db.products.filter(p => p.name.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q));
-            document.getElementById('prod-table-body').innerHTML = list.map(p => `
+            const q = String((document.getElementById('prod-search') && document.getElementById('prod-search').value) || '').trim();
+            const products = Array.isArray(db && db.products) ? db.products : [];
+            const list = products.filter(p => matchesProductSearch(p, q));
+            const tbody = document.getElementById('prod-table-body');
+            if (!tbody) return;
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Produk tidak ditemukan.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map(p => `
                 <tr>
                     <td class="px-4 py-3 font-bold text-slate-800">${p.name}</td>
-                    <td class="px-4 py-3 text-slate-500">${p.cat}</td>
-                    <td class="px-4 py-3 text-slate-500">${p.unit}</td>
+                    <td class="px-4 py-3 text-slate-500">${p.cat || p.category || 'Umum'}</td>
+                    <td class="px-4 py-3 text-slate-500">${p.unit || 'pcs'}</td>
                     <td class="px-4 py-3 text-right font-extrabold text-blue-600">${formatRp(p.price)}</td>
                     <td class="px-4 py-3 text-right space-x-2">
                         <button onclick="editProduct('${p.id}')" class="text-blue-600 font-bold hover:underline">Edit</button>
