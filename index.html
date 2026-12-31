@@ -664,9 +664,9 @@
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div><label class="block font-semibold text-slate-600 mb-1">Harga / m² (Rp)</label><input type="number" id="ban-price" value="25000" oninput="calcBanner()" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></div>
-                    <div><label class="block font-semibold text-slate-600 mb-1">Biaya Desain (Rp)</label><input type="number" id="ban-design" value="0" oninput="calcBanner()" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></div>
+                    <div><label class="block font-semibold text-slate-600 mb-1">Jumlah (pcs)</label><input type="number" id="ban-qty" value="1" min="1" oninput="calcBanner()" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></div>
                 </div>
-                <div><label class="block font-semibold text-slate-600 mb-1">Jumlah (pcs)</label><input type="number" id="ban-qty" value="1" min="1" oninput="calcBanner()" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></div>
+                <div><label class="block font-semibold text-slate-600 mb-1">Biaya Desain (Rp)</label><input type="number" id="ban-design" value="0" oninput="calcBanner()" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></div>
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex justify-between items-center">
                     <span class="text-slate-500 font-semibold">Luas: <b id="ban-area">2.00 m²</b></span>
                     <span class="text-base font-extrabold text-blue-600" id="ban-subtotal">Rp 50.000</span>
@@ -1811,7 +1811,8 @@
             const qty = Number(document.getElementById('ban-qty').value) || 1;
             const rawArea = p * l;
             const billableArea = rawArea > 0 && rawArea < 1 ? 1 : rawArea;
-            const rawSubtotal = (Math.round(billableArea * price) + design) * qty;
+            const bannerCost = Math.round(billableArea * price) * qty;
+            const rawSubtotal = bannerCost + design;
             const subtotal = Math.ceil(rawSubtotal / 5000) * 5000;
             document.getElementById('ban-area').textContent = rawArea.toFixed(2) + ' m²' + (rawArea > 0 && rawArea < 1 ? ' (min 1 m²)' : '');
             document.getElementById('ban-subtotal').textContent = formatRp(subtotal);
@@ -1826,8 +1827,10 @@
             const qty = Number(document.getElementById('ban-qty').value) || 1;
             const rawArea = p * l;
             const billableArea = rawArea > 0 && rawArea < 1 ? 1 : rawArea;
-            const rawUnitPrice = Math.round(billableArea * price) + design;
-            const unitPrice = Math.ceil(rawUnitPrice / 5000) * 5000;
+            const bannerCost = Math.round(billableArea * price) * qty;
+            const rawSubtotal = bannerCost + design;
+            const totalSubtotal = Math.ceil(rawSubtotal / 5000) * 5000;
+            const unitPrice = qty > 0 ? Math.round(totalSubtotal / qty) : totalSubtotal;
             cart.push({
                 id: 'BAN-' + Date.now(),
                 name: `${name} (${p}x${l}m${rawArea > 0 && rawArea < 1 ? ', min 1m²' : ''}${design ? ' + Desain' : ''})`,
@@ -2016,6 +2019,32 @@
             document.getElementById('kasir-next-invoice').textContent = generateNextOrderId();
             showToast(`Transaksi ${order.id} tersimpan!`, 'success');
             openReceipt(order.id);
+        }
+
+        function renderKasirStats() {
+            const today = getTodayStr();
+            const isAdmin = currentUser && currentUser.role === 'admin';
+            const myTodayOrders = Array.isArray(db && db.orders)
+                ? db.orders.filter(o => o.date === today && (isAdmin || o.cashierId === currentUser.id))
+                : [];
+            const activePiutang = Array.isArray(db && db.orders)
+                ? db.orders.reduce((sum, o) => sum + (Number(o.remaining) || 0), 0)
+                : 0;
+
+            const countEl = document.getElementById('kasir-my-trx-count');
+            if (countEl) countEl.textContent = myTodayOrders.length;
+
+            const piutangEl = document.getElementById('kasir-active-piutang');
+            if (piutangEl) piutangEl.textContent = formatRp(activePiutang);
+        }
+
+        function renderCustomerDatalist() {
+            const dl = document.getElementById('customer-datalist');
+            if (!dl) return;
+            const customers = Array.isArray(db && db.customers) ? db.customers : [];
+            dl.innerHTML = customers
+                .map(c => `<option value="${String(c.name || '').replace(/"/g, '&quot;')}"></option>`)
+                .join('');
         }
 
         function quickSaveCustomerFromCart() {
