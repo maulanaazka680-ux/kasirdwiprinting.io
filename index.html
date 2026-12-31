@@ -2801,9 +2801,13 @@
             const logoHtml = db.store.logo ? `<img src="${db.store.logo}" style="max-height:${logoH}px;margin:0 auto 6px auto;display:block;object-fit:contain;">` : '';
             const dpAmt = Math.min(Number(o.initialPaid !== undefined ? o.initialPaid : (o.method === 'DP' || o.dpCashierName ? o.paid : 0)) || 0, Number(o.total || 0));
             const hasDpInfo = dpAmt > 0 && (o.method === 'DP' || Boolean(o.dpCashierName));
-            const paymentsHtml = Array.isArray(o.payments) && o.payments.length
-                ? o.payments.map(p => `<div>Lunas: ${formatRp(p.amount)} (${p.cashierName} • ${p.date})</div>`).join('')
-                : (o.settlementByName ? `<div>Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})</div>` : '');
+            const dpOwnerName = o.dpCashierName || o.cashierName;
+            const settlementNames = Array.isArray(o.payments) && o.payments.length
+                ? [...new Set(o.payments.map(p => p.cashierName).filter(Boolean))]
+                : (o.settlementByName ? [o.settlementByName] : []);
+            const paymentsHtml = settlementNames.length
+                ? `<div>Lunas: ${settlementNames.join(', ')}</div>`
+                : '';
 
             const html = `
                 <div style="text-align:center;margin-bottom:8px;">
@@ -2815,8 +2819,8 @@
                 <div style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 0;margin-bottom:6px;">
                     <div>No   : ${o.id}</div>
                     <div>Tgl  : ${o.date} ${o.time}</div>
-                    <div>Order: ${o.cashierName} (${o.method})</div>
-                    ${hasDpInfo ? `<div>DP   : ${formatRp(dpAmt)} (${o.dpCashierName || o.cashierName} • ${o.dpDateKey || o.date})</div>` : ''}
+                    <div>Order: ${o.cashierName}</div>
+                    ${hasDpInfo ? `<div>DP   : ${dpOwnerName}</div>` : ''}
                     ${paymentsHtml}
                     <div>Plg  : ${o.customer}</div>
                 </div>
@@ -2863,17 +2867,16 @@
             text += line;
             text += `No   : ${o.id}\n`;
             text += `Tgl  : ${o.date} ${o.time}\n`;
-            text += `Order: ${o.cashierName} (${o.method})\n`;
+            text += `Order: ${o.cashierName}\n`;
             const dpAmt = Math.min(Number(o.initialPaid !== undefined ? o.initialPaid : (o.method === 'DP' || o.dpCashierName ? o.paid : 0)) || 0, Number(o.total || 0));
             if (dpAmt > 0 && (o.method === 'DP' || o.dpCashierName)) {
-                text += `DP   : ${formatRp(dpAmt)} (${o.dpCashierName || o.cashierName} ${o.dpDateKey || o.date})\n`;
+                text += `DP   : ${o.dpCashierName || o.cashierName}\n`;
             }
-            if (Array.isArray(o.payments) && o.payments.length) {
-                o.payments.forEach(p => {
-                    text += `Lunas: ${formatRp(p.amount)} (${p.cashierName} ${p.date})\n`;
-                });
-            } else if (o.settlementByName) {
-                text += `Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})\n`;
+            const settlementNames = Array.isArray(o.payments) && o.payments.length
+                ? [...new Set(o.payments.map(p => p.cashierName).filter(Boolean))]
+                : (o.settlementByName ? [o.settlementByName] : []);
+            if (settlementNames.length) {
+                text += `Lunas: ${settlementNames.join(', ')}\n`;
             }
             text += `Plg  : ${o.customer}\n`;
             text += line;
