@@ -926,6 +926,7 @@
         let lastServerUpdatedAt = '';
         let syncTimerId = null;
         let hasLocalData = false;
+        let hasLoadedFromServer = false;
 
         function formatRp(num) {
             return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
@@ -1072,6 +1073,10 @@
 
             // 1. Jika dijalankan di dalam Google Apps Script Web App
             if (typeof google !== 'undefined' && google.script && google.script.run) {
+                if (!hasLoadedFromServer) {
+                    if (syncEl) syncEl.textContent = 'Menunggu sinkron awal...';
+                    return;
+                }
                 isSaving = true;
                 if (syncEl) syncEl.textContent = 'Menyimpan...';
                 google.script.run
@@ -1094,6 +1099,10 @@
             // 2. Jika dijalankan di GitHub Pages / luar GAS dengan URL Web App (/exec)
             const syncUrl = String((db.store && db.store.syncUrl) || '').trim();
             if (syncUrl && syncUrl.includes('script.google.com')) {
+                if (!hasLoadedFromServer) {
+                    if (syncEl) syncEl.textContent = 'Menunggu sinkron awal...';
+                    return;
+                }
                 isSaving = true;
                 if (syncEl) syncEl.textContent = 'Sinkron ke Sheets...';
                 fetch(syncUrl, {
@@ -1113,7 +1122,7 @@
 
         function applyServerData(serverData, updatedAt, silent) {
             if (!serverData || typeof serverData !== 'object') return;
-            if (updatedAt && updatedAt === lastServerUpdatedAt && silent) return;
+            if (updatedAt && updatedAt === lastServerUpdatedAt && silent && hasLoadedFromServer) return;
             const localSyncUrl = db && db.store ? db.store.syncUrl : '';
             db = serverData;
             if (!db.store && db.settings) db.store = db.settings;
@@ -1121,6 +1130,7 @@
             if (localSyncUrl && !db.store.syncUrl) db.store.syncUrl = localSyncUrl;
             if (updatedAt) lastServerUpdatedAt = updatedAt;
             hasLocalData = true;
+            hasLoadedFromServer = true;
             localStorage.setItem(DB_KEY, JSON.stringify(db));
             applyStoreBranding();
             populateLoginUsers();
@@ -1148,9 +1158,13 @@
                             const res = JSON.parse(resStr);
                             if (res && res.ok && res.data) {
                                 applyServerData(res.data, res.updatedAt, silent);
-                            } else if (!silent && hasLocalData) {
-                                saveDB();
-                                showToast('Data lokal diunggah ke Google Sheets.', 'info');
+                            } else if (res && res.ok && !res.data) {
+                                // Server memang masih kosong, aman untuk inisialisasi awal
+                                hasLoadedFromServer = true;
+                                if (!silent && hasLocalData) {
+                                    saveDB();
+                                    showToast('Data lokal diunggah ke Google Sheets.', 'info');
+                                }
                             }
                         } catch (e) {
                             if (!silent) showToast('Gagal membaca data server.', 'error');
@@ -1176,6 +1190,8 @@
                     .then(res => {
                         if (res && res.ok && res.data) {
                             applyServerData(res.data, res.updatedAt, silent);
+                        } else if (res && res.ok && !res.data) {
+                            hasLoadedFromServer = true;
                         } else if (res && res.orders && res.store) {
                             applyServerData(res, res.updatedAt || '', silent);
                         }
@@ -1187,6 +1203,7 @@
                 return;
             }
 
+            hasLoadedFromServer = true;
             if (hasLocalData) saveDB();
             if (!silent) showToast('Data tersimpan di penyimpanan lokal browser.', 'success');
         }
