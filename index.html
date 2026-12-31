@@ -1022,12 +1022,16 @@
         function calcUserOmzetOnDate(userId, dateStr) {
             let total = 0;
             db.orders.forEach(o => {
-                // Uang pembayaran awal (DP / Tunai / QRIS) masuk ke akun kasir pembuat order
+                // Uang pembayaran awal (DP / Tunai / QRIS): jika ada penerima DP khusus, masuk ke akun penerima DP
                 const initialPaid = Number(o.initialPaid !== undefined ? o.initialPaid : (o.settlementAmount ? (o.paid - o.settlementAmount) : o.paid)) || 0;
-                if (o.date === dateStr && o.cashierId === userId && o.method !== 'Piutang') {
-                    total += Math.min(initialPaid, o.total);
-                } else if (o.date === dateStr && o.cashierId === userId && o.method === 'Piutang' && initialPaid > 0) {
-                    total += Math.min(initialPaid, o.total);
+                const dpOwnerId = o.dpCashierId || o.cashierId;
+                const isDpEntry = o.method === 'DP' || (o.method === 'Piutang' && initialPaid > 0) || Boolean(o.dpCashierId);
+                if (o.date === dateStr && initialPaid > 0) {
+                    if (isDpEntry) {
+                        if (dpOwnerId === userId) total += Math.min(initialPaid, o.total);
+                    } else if (o.cashierId === userId && o.method !== 'Piutang') {
+                        total += Math.min(initialPaid, o.total);
+                    }
                 }
                 // Uang pelunasan masuk ke akun kasir yang memproses pelunasan
                 if (Array.isArray(o.payments)) {
@@ -1611,7 +1615,11 @@
                     Number(o.initialPaid !== undefined ? o.initialPaid : (o.settlementAmount ? (o.paid - o.settlementAmount) : (o.paid || 0))),
                     Number(o.total || 0)
                 );
-                const isInitialCashIn = o.cashierId === uid && initPaid > 0 && o.method !== 'Piutang';
+                const dpOwnerId = o.dpCashierId || o.cashierId;
+                const isDpEntry = o.method === 'DP' || (o.method === 'Piutang' && initPaid > 0) || Boolean(o.dpCashierId);
+                const isInitialCashIn = initPaid > 0 && (
+                    isDpEntry ? (dpOwnerId === uid) : (o.cashierId === uid && o.method !== 'Piutang')
+                );
                 if (isInitialCashIn) {
                     const inDate = (!start || o.date >= start) && (!end || o.date <= end);
                     if (inDate) {
@@ -1620,7 +1628,7 @@
                             date: o.date,
                             time: o.time,
                             amount: initPaid,
-                            label: o.method === 'DP' ? 'DP Masuk Omzet' : 'Bayar Masuk Omzet'
+                            label: isDpEntry ? 'DP Masuk Omzet' : 'Bayar Masuk Omzet'
                         });
                     }
                 }
@@ -2208,21 +2216,32 @@
             if (o.initialPaid === undefined) o.initialPaid = o.paid || 0;
             const payDate = getTodayStr();
             const applied = Math.min(amt, o.remaining);
-            o.payments.push({
-                date: payDate,
-                amount: applied,
-                cashierId: currentUser.id,
-                cashierName: currentUser.name
-            });
-            o.settlementByName = currentUser.name;
-            o.settlementDateKey = payDate;
-            o.paid = (o.paid || 0) + amt;
+            const prevPaid = Number(o.paid || 0);
+            const isFirstDpOnPiutang = prevPaid === 0 && applied < Number(o.total || 0);
+
+            if (isFirstDpOnPiutang) {
+                o.dpCashierId = currentUser.id;
+                o.dpCashierName = currentUser.name;
+                o.dpDateKey = payDate;
+                o.initialPaid = applied;
+                o.method = 'DP';
+            } else {
+                o.payments.push({
+                    date: payDate,
+                    amount: applied,
+                    cashierId: currentUser.id,
+                    cashierName: currentUser.name
+                });
+                o.settlementByName = currentUser.name;
+                o.settlementDateKey = payDate;
+            }
+            o.paid = prevPaid + amt;
             o.remaining = Math.max(0, o.total - o.paid);
             o.change = Math.max(0, o.paid - o.total);
             saveDB();
             closeModal('pay-piutang-modal');
             renderOrders();
-            showToast(`Pelunasan masuk ke omzet ${currentUser.name}!`, 'success');
+            showToast(isFirstDpOnPiutang ? `DP masuk ke omzet ${currentUser.name}!` : `Pelunasan masuk ke omzet ${currentUser.name}!`, 'success');
         }
 
         function deleteOrder(id) {
@@ -2575,7 +2594,7 @@
                                     <td class="px-4 py-3 font-bold">${o.id}</td>
                                     <td class="px-4 py-3 font-semibold text-slate-800">${o.customer}</td>
                                     <td class="px-4 py-3">
-                                        <div>Order: <b>${o.cashierName}</b>${(o.initialPaid || 0) > 0 && (o.method === 'DP' || o.settlementByName) ? ` <span class="text-[10px] text-blue-600 font-semibold">(DP ${formatRp(Math.min(o.initialPaid, o.total))} → Omzet ${o.cashierName})</span>` : ''}</div>
+                                        <div>Order: <b>${o.cashierName}</b>${(o.initialPaid || 0) > 0 && (o.method === 'DP' || o.dpCashierName || o.settlementByName) ? ` <span class="text-[10px] text-blue-600 font-semibold">(DP ${formatRp(Math.min(o.initialPaid, o.total))} → Omzet ${o.dpCashierName || o.cashierName})</span>` : ''}</div>
                                         ${Array.isArray(o.payments) && o.payments.length
                                             ? o.payments.map(p => `<div class="text-[10px] text-emerald-600 font-semibold">Lunas: ${formatRp(p.amount)} → Omzet ${p.cashierName} (${p.date})</div>`).join('')
                                             : (o.settlementByName ? `<div class="text-[10px] text-emerald-600 font-semibold">Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})</div>` : '')
@@ -2738,7 +2757,8 @@
                     <div>No   : ${o.id}</div>
                     <div>Tgl  : ${o.date} ${o.time}</div>
                     <div>Order: ${o.cashierName}</div>
-                    ${o.settlementByName ? `<div>Lunas: ${o.settlementByName}</div>` : ''}
+                    ${(o.initialPaid || 0) > 0 && (o.method === 'DP' || o.dpCashierName || o.settlementByName) ? `<div>DP   : ${formatRp(Math.min(o.initialPaid, o.total))} (${o.dpCashierName || o.cashierName})</div>` : ''}
+                    ${o.settlementByName ? `<div>Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})</div>` : ''}
                     <div>Plg  : ${o.customer}</div>
                 </div>
                 <div style="margin-bottom:6px;">
@@ -2785,7 +2805,10 @@
             text += `No   : ${o.id}\n`;
             text += `Tgl  : ${o.date} ${o.time}\n`;
             text += `Order: ${o.cashierName}\n`;
-            if (o.settlementByName) text += `Lunas: ${o.settlementByName}\n`;
+            if ((o.initialPaid || 0) > 0 && (o.method === 'DP' || o.dpCashierName || o.settlementByName)) {
+                text += `DP   : ${formatRp(Math.min(o.initialPaid, o.total))} (${o.dpCashierName || o.cashierName})\n`;
+            }
+            if (o.settlementByName) text += `Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})\n`;
             text += `Plg  : ${o.customer}\n`;
             text += line;
             o.items.forEach(i => {
