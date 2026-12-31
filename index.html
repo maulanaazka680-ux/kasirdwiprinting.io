@@ -1709,14 +1709,23 @@
             if (!product) return false;
             const raw = String(query || '').trim().toLowerCase();
             if (!raw) return true;
-            const haystack = [
-                product.name,
-                product.cat,
-                product.category,
-                product.unit
-            ].map(v => String(v || '').toLowerCase()).join(' ');
+            const name = String(product.name || '').toLowerCase();
+            const cat = String(product.cat || product.category || '').toLowerCase();
+            const unit = String(product.unit || '').toLowerCase();
             const tokens = raw.split(/\s+/).filter(Boolean);
-            return tokens.every(token => haystack.includes(token));
+            return tokens.every(token => name.includes(token) || cat.includes(token) || unit.includes(token));
+        }
+
+        function getProductSearchScore(product, query) {
+            const raw = String(query || '').trim().toLowerCase();
+            if (!raw) return 0;
+            const name = String(product.name || '').toLowerCase();
+            const cat = String(product.cat || product.category || '').toLowerCase();
+            if (name === raw) return 100;
+            if (name.startsWith(raw)) return 80;
+            if (name.includes(raw)) return 60;
+            if (cat.includes(raw)) return 20;
+            return 10;
         }
 
         function renderKasirQuickSearch() {
@@ -1729,7 +1738,9 @@
                 return;
             }
             const products = Array.isArray(db && db.products) ? db.products : [];
-            const filtered = products.filter(p => matchesProductSearch(p, q));
+            const filtered = products
+                .filter(p => matchesProductSearch(p, q))
+                .sort((a, b) => getProductSearchScore(b, q) - getProductSearchScore(a, q));
             if (!filtered.length) {
                 box.innerHTML = `<div class="p-4 text-xs text-slate-400 text-center">Produk "${q.replace(/</g, '&lt;')}" tidak ditemukan. Gunakan tombol Input Manual.</div>`;
             } else {
@@ -2348,7 +2359,9 @@
         function renderProductsTable() {
             const q = String((document.getElementById('prod-search') && document.getElementById('prod-search').value) || '').trim();
             const products = Array.isArray(db && db.products) ? db.products : [];
-            const list = products.filter(p => matchesProductSearch(p, q));
+            const list = products
+                .filter(p => matchesProductSearch(p, q))
+                .sort((a, b) => getProductSearchScore(b, q) - getProductSearchScore(a, q));
             const tbody = document.getElementById('prod-table-body');
             if (!tbody) return;
             if (!list.length) {
