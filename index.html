@@ -925,6 +925,7 @@
         let isSaving = false;
         let lastServerUpdatedAt = '';
         let syncTimerId = null;
+        let hasLocalData = false;
 
         function formatRp(num) {
             return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
@@ -940,11 +941,14 @@
                 const raw = localStorage.getItem(DB_KEY);
                 if (raw) {
                     db = JSON.parse(raw);
+                    hasLocalData = true;
                 } else {
                     db = defaultDB();
+                    hasLocalData = false;
                 }
             } catch (e) {
                 db = defaultDB();
+                hasLocalData = false;
             }
             if (!db || typeof db !== 'object') db = defaultDB();
             if (!db.store) db.store = db.settings || defaultDB().store;
@@ -1103,6 +1107,7 @@
             if (!db.store) db.store = defaultDB().store;
             if (localSyncUrl && !db.store.syncUrl) db.store.syncUrl = localSyncUrl;
             if (updatedAt) lastServerUpdatedAt = updatedAt;
+            hasLocalData = true;
             localStorage.setItem(DB_KEY, JSON.stringify(db));
             applyStoreBranding();
             populateLoginUsers();
@@ -1130,7 +1135,7 @@
                             const res = JSON.parse(resStr);
                             if (res && res.ok && res.data) {
                                 applyServerData(res.data, res.updatedAt, silent);
-                            } else if (!silent) {
+                            } else if (!silent && hasLocalData) {
                                 saveDB();
                                 showToast('Data lokal diunggah ke Google Sheets.', 'info');
                             }
@@ -1169,7 +1174,7 @@
                 return;
             }
 
-            saveDB();
+            if (hasLocalData) saveDB();
             if (!silent) showToast('Data tersimpan di penyimpanan lokal browser.', 'success');
         }
 
@@ -1804,9 +1809,11 @@
             const price = Number(document.getElementById('ban-price').value) || 0;
             const design = Number(document.getElementById('ban-design').value) || 0;
             const qty = Number(document.getElementById('ban-qty').value) || 1;
-            const area = p * l;
-            const subtotal = (Math.round(area * price) + design) * qty;
-            document.getElementById('ban-area').textContent = area.toFixed(2) + ' m²';
+            const rawArea = p * l;
+            const billableArea = rawArea > 0 && rawArea < 1 ? 1 : rawArea;
+            const rawSubtotal = (Math.round(billableArea * price) + design) * qty;
+            const subtotal = Math.ceil(rawSubtotal / 5000) * 5000;
+            document.getElementById('ban-area').textContent = rawArea.toFixed(2) + ' m²' + (rawArea > 0 && rawArea < 1 ? ' (min 1 m²)' : '');
             document.getElementById('ban-subtotal').textContent = formatRp(subtotal);
         }
 
@@ -1817,10 +1824,13 @@
             const price = Number(document.getElementById('ban-price').value) || 0;
             const design = Number(document.getElementById('ban-design').value) || 0;
             const qty = Number(document.getElementById('ban-qty').value) || 1;
-            const unitPrice = Math.round(p * l * price) + design;
+            const rawArea = p * l;
+            const billableArea = rawArea > 0 && rawArea < 1 ? 1 : rawArea;
+            const rawUnitPrice = Math.round(billableArea * price) + design;
+            const unitPrice = Math.ceil(rawUnitPrice / 5000) * 5000;
             cart.push({
                 id: 'BAN-' + Date.now(),
-                name: `${name} (${p}x${l}m${design ? ' + Desain' : ''})`,
+                name: `${name} (${p}x${l}m${rawArea > 0 && rawArea < 1 ? ', min 1m²' : ''}${design ? ' + Desain' : ''})`,
                 price: unitPrice,
                 unit: 'pcs',
                 qty
@@ -1833,14 +1843,17 @@
         function calcUndangan() {
             const qty = Number(document.getElementById('und-qty').value) || 0;
             const price = Number(document.getElementById('und-price').value) || 0;
-            document.getElementById('und-subtotal').textContent = formatRp(qty * price);
+            const subtotal = Math.ceil((qty * price) / 1000) * 1000;
+            document.getElementById('und-subtotal').textContent = formatRp(subtotal);
         }
 
         function addUndanganToCart() {
             const name = document.getElementById('und-name').value.trim() || 'Undangan';
             const qty = Number(document.getElementById('und-qty').value) || 1;
             const price = Number(document.getElementById('und-price').value) || 0;
-            cart.push({ id: 'UND-' + Date.now(), name, price, unit: 'pcs', qty });
+            const totalSubtotal = Math.ceil((qty * price) / 1000) * 1000;
+            const unitPrice = qty > 0 ? Math.round(totalSubtotal / qty) : price;
+            cart.push({ id: 'UND-' + Date.now(), name, price: unitPrice, unit: 'pcs', qty });
             closeModal('undangan-modal');
             renderCart();
             showToast('Undangan ditambahkan ke keranjang.', 'success');
