@@ -155,7 +155,7 @@
                 <button onclick="switchTab('pelanggan')" id="nav-pelanggan" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors hover:bg-slate-800 text-slate-300">
                     <i data-lucide="users" class="w-5 h-5 shrink-0"></i><span class="hidden lg:inline">Data Pelanggan</span>
                 </button>
-                <button onclick="switchTab('produk')" id="nav-produk" class="nav-btn admin-only w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors hover:bg-slate-800 text-slate-300">
+                <button onclick="switchTab('produk')" id="nav-produk" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors hover:bg-slate-800 text-slate-300">
                     <i data-lucide="package-plus" class="w-5 h-5 shrink-0"></i><span class="hidden lg:inline">Input Produk</span>
                 </button>
                 <button onclick="switchTab('laporan')" id="nav-laporan" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors hover:bg-slate-800 text-slate-300">
@@ -290,9 +290,9 @@
                     </div>
 
                     <!-- Quick Search Bar -->
-                    <div class="relative">
+                    <div id="kasir-search-wrapper" class="relative">
                         <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                        <input type="text" id="kasir-search" oninput="renderKasirQuickSearch()" placeholder="Cari produk / layanan..."
+                        <input type="text" id="kasir-search" oninput="renderKasirQuickSearch()" onfocus="renderKasirQuickSearch()" placeholder="Cari produk / layanan..."
                             class="w-full pl-10 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                         <div id="kasir-quick-results" class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
                     </div>
@@ -326,16 +326,6 @@
                             <div class="min-w-0">
                                 <div class="font-bold text-slate-900 text-xs">Input Manual</div>
                                 <div class="text-[10px] text-slate-400 truncate">Item / jasa kustom bebas</div>
-                            </div>
-                        </button>
-
-                        <button onclick="switchTab('produk')" class="admin-only w-full group bg-white rounded-2xl p-3.5 border border-slate-200 hover:border-emerald-500 hover:shadow-md text-left flex items-center gap-3 transition-all">
-                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                                <i data-lucide="package-plus" class="w-5 h-5"></i>
-                            </div>
-                            <div class="min-w-0">
-                                <div class="font-bold text-slate-900 text-xs group-hover:text-emerald-600">Input Produk</div>
-                                <div class="text-[10px] text-slate-400 truncate">Tambah / kelola daftar produk</div>
                             </div>
                         </button>
                     </div>
@@ -803,6 +793,85 @@
         </div>
     </div>
 
+    <!-- Modal Edit Pesanan -->
+    <div id="edit-order-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-blue-50">
+                <h3 id="edit-order-title" class="font-bold text-blue-900 text-sm flex items-center gap-2">
+                    <i data-lucide="pencil" class="w-4 h-4"></i> Edit Pesanan
+                </h3>
+                <button onclick="closeModal('edit-order-modal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-5 overflow-y-auto flex-1 space-y-4 text-xs">
+                <input type="hidden" id="edit-order-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-600 mb-1">Nama Pelanggan</label>
+                        <input type="text" id="edit-order-customer" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-600 mb-1">Catatan Pesanan</label>
+                        <input type="text" id="edit-order-note" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                    </div>
+                </div>
+
+                <!-- Tambah Item ke Pesanan -->
+                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                    <div class="font-bold text-slate-700">Tambah Item ke Pesanan</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <select id="edit-order-prod-select" class="sm:col-span-5 px-2.5 py-2 border border-slate-300 rounded-lg bg-white"></select>
+                        <input type="text" id="edit-order-custom-name" placeholder="Atau nama item manual..." class="sm:col-span-3 px-2.5 py-2 border border-slate-300 rounded-lg bg-white">
+                        <input type="number" id="edit-order-custom-price" placeholder="Harga" min="0" class="sm:col-span-2 px-2.5 py-2 border border-slate-300 rounded-lg bg-white">
+                        <button type="button" onclick="addItemToEditOrder()" class="sm:col-span-2 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">+ Item</button>
+                    </div>
+                </div>
+
+                <!-- Daftar Item Pesanan -->
+                <div id="edit-order-items-list" class="space-y-2"></div>
+
+                <!-- Ringkasan & Pembayaran (Hitung Otomatis) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200">
+                    <div>
+                        <label class="block font-semibold text-slate-600 mb-1">Diskon (Rp)</label>
+                        <input type="number" id="edit-order-discount" min="0" oninput="recalcEditOrderTotals()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-right font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-600 mb-1">Metode Bayar</label>
+                        <select id="edit-order-method" onchange="recalcEditOrderTotals()" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white">
+                            <option value="Tunai">Tunai</option>
+                            <option value="QRIS">QRIS</option>
+                            <option value="DP">DP</option>
+                            <option value="Piutang">Piutang</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-600 mb-1">Total Sudah Dibayar (Rp)</label>
+                        <input type="number" id="edit-order-paid" min="0" oninput="recalcEditOrderTotals()" class="w-full px-3 py-2 border-2 border-blue-200 rounded-xl text-right font-extrabold text-blue-700">
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 text-white rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="text-[10px] uppercase text-slate-300 font-bold">Subtotal Item</div>
+                        <div id="edit-order-subtotal" class="text-sm font-bold">Rp 0</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] uppercase text-blue-300 font-bold">Total Tagihan Baru</div>
+                        <div id="edit-order-total" class="text-lg font-extrabold text-blue-300">Rp 0</div>
+                    </div>
+                    <div class="text-right">
+                        <div id="edit-order-diff-label" class="text-[10px] uppercase text-emerald-300 font-bold">Kembalian</div>
+                        <div id="edit-order-diff" class="text-lg font-extrabold text-emerald-300">Rp 0</div>
+                    </div>
+                </div>
+            </div>
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+                <button type="button" onclick="closeModal('edit-order-modal')" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">Batal</button>
+                <button type="button" onclick="saveEditedOrder()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold">Simpan Perubahan</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Nota / Receipt + Invoice -->
     <div id="receipt-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
         <div id="receipt-modal-card" class="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden flex flex-col max-h-[92vh] transition-all duration-200">
@@ -852,6 +921,7 @@
         let collapsedLapDates = {};
         let activeEmpModalId = null;
         let empFilterMode = 'today';
+        let editingOrderItems = [];
         let isSaving = false;
         let lastServerUpdatedAt = '';
         let syncTimerId = null;
@@ -1528,14 +1598,47 @@
             if (!uid) return;
             const start = document.getElementById('emp-start-date').value;
             const end = document.getElementById('emp-end-date').value;
-            const list = db.orders.filter(o => {
-                const involvedOrder = o.cashierId === uid;
-                const involvedPay = Array.isArray(o.payments) && o.payments.some(p => p.cashierId === uid);
-                if (!involvedOrder && !involvedPay) return false;
-                if (start && o.date < start) return false;
-                if (end && o.date > end) return false;
-                return true;
-            }).reverse();
+
+            // Hanya ambil transaksi yang benar-benar masuk omzet (kas diterima) pada akun ini
+            const entries = [];
+            db.orders.forEach(o => {
+                const initPaid = Math.min(
+                    Number(o.initialPaid !== undefined ? o.initialPaid : (o.settlementAmount ? (o.paid - o.settlementAmount) : (o.paid || 0))),
+                    Number(o.total || 0)
+                );
+                const isInitialCashIn = o.cashierId === uid && initPaid > 0 && o.method !== 'Piutang';
+                if (isInitialCashIn) {
+                    const inDate = (!start || o.date >= start) && (!end || o.date <= end);
+                    if (inDate) {
+                        entries.push({
+                            order: o,
+                            date: o.date,
+                            time: o.time,
+                            amount: initPaid,
+                            label: o.method === 'DP' ? 'DP Masuk Omzet' : 'Bayar Masuk Omzet'
+                        });
+                    }
+                }
+                if (Array.isArray(o.payments)) {
+                    o.payments.forEach(p => {
+                        const pAmt = Number(p.amount || 0);
+                        if (p.cashierId === uid && pAmt > 0) {
+                            const pDate = p.date || o.date;
+                            const inDate = (!start || pDate >= start) && (!end || pDate <= end);
+                            if (inDate) {
+                                entries.push({
+                                    order: o,
+                                    date: pDate,
+                                    time: o.time,
+                                    amount: pAmt,
+                                    label: 'Pelunasan Masuk Omzet'
+                                });
+                            }
+                        }
+                    });
+                }
+            });
+            entries.sort((a, b) => (b.date + ' ' + b.time).localeCompare(a.date + ' ' + a.time));
 
             const expList = db.expenses.filter(e => {
                 if (e.userId !== uid) return false;
@@ -1544,22 +1647,14 @@
                 return true;
             }).reverse();
 
-            const totalOmzet = list.reduce((sum, o) => {
-                let s = 0;
-                const initPaid = Number(o.initialPaid !== undefined ? o.initialPaid : (o.settlementAmount ? (o.paid - o.settlementAmount) : o.paid)) || 0;
-                if (o.cashierId === uid && initPaid > 0) s += Math.min(initPaid, o.total);
-                if (Array.isArray(o.payments)) {
-                    o.payments.forEach(p => { if (p.cashierId === uid) s += Number(p.amount || 0); });
-                }
-                return sum + s;
-            }, 0);
+            const totalOmzet = entries.reduce((sum, item) => sum + item.amount, 0);
             const totalExp = expList.reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
             const body = document.getElementById('emp-modal-body');
             let html = `
                 <div class="grid grid-cols-3 gap-2 mb-3">
                     <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-100">
-                        <div class="text-[10px] font-bold text-blue-600 uppercase">Omzet Akun</div>
+                        <div class="text-[10px] font-bold text-blue-600 uppercase">Omzet Masuk</div>
                         <div class="text-sm font-extrabold text-blue-700">${formatRp(totalOmzet)}</div>
                     </div>
                     <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-100">
@@ -1571,23 +1666,26 @@
                         <div class="text-sm font-extrabold text-emerald-700">${formatRp(totalOmzet - totalExp)}</div>
                     </div>
                 </div>
-                <div class="text-[11px] font-extrabold text-slate-600 uppercase tracking-wide mb-1.5">Daftar Transaksi (${list.length})</div>
+                <div class="text-[11px] font-extrabold text-slate-600 uppercase tracking-wide mb-1.5">Transaksi Masuk Omzet (${entries.length})</div>
             `;
 
-            if (!list.length) {
-                html += '<p class="text-slate-400 text-center py-4 bg-slate-50 rounded-xl border border-slate-100">Tidak ada transaksi pada periode ini.</p>';
+            if (!entries.length) {
+                html += '<p class="text-slate-400 text-center py-4 bg-slate-50 rounded-xl border border-slate-100">Belum ada transaksi yang masuk omzet pada periode ini.</p>';
             } else {
-                html += list.map(o => `
+                html += entries.map(item => {
+                    const o = item.order;
+                    return `
                 <div class="p-3 rounded-xl border border-slate-200 flex justify-between items-center gap-2">
                     <div>
                         <div class="font-bold text-slate-800">${o.id} — ${o.customer}</div>
-                        <div class="text-[11px] text-slate-500">${o.date} ${o.time} • Order: <b>${o.cashierName}</b>${o.settlementByName ? ` • Pelunasan: <b class="text-emerald-600">${o.settlementByName}</b>` : ''}</div>
+                        <div class="text-[11px] text-slate-500">${item.date} ${item.time} • <span class="text-emerald-700 font-semibold">${item.label}</span></div>
                     </div>
                     <div class="text-right shrink-0">
-                        <div class="font-extrabold text-blue-600">${formatRp(o.total)}</div>
-                        <div class="text-[10px] ${o.remaining > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600 font-bold'}">${o.remaining > 0 ? 'Sisa Tagihan: ' + formatRp(o.remaining) : 'LUNAS'}</div>
+                        <div class="font-extrabold text-blue-600">${formatRp(item.amount)}</div>
+                        <div class="text-[10px] ${o.remaining > 0 ? 'text-amber-600 font-semibold' : 'text-emerald-600 font-bold'}">${o.remaining > 0 ? 'Total Order ' + formatRp(o.total) + ' (Sisa ' + formatRp(o.remaining) + ')' : 'LUNAS'}</div>
                     </div>
-                </div>`).join('');
+                </div>`;
+                }).join('');
             }
 
             html += `<div class="text-[11px] font-extrabold text-rose-600 uppercase tracking-wide mt-4 mb-1.5">Catatan Pengeluaran (${expList.length})</div>`;
@@ -1619,24 +1717,38 @@
         }
 
         function renderKasirQuickSearch() {
-            const q = (document.getElementById('kasir-search').value || '').trim().toLowerCase();
+            const inputEl = document.getElementById('kasir-search');
             const box = document.getElementById('kasir-quick-results');
+            if (!inputEl || !box) return;
+            const q = (inputEl.value || '').trim().toLowerCase();
             if (!q) {
                 box.classList.add('hidden');
                 return;
             }
-            const filtered = db.products.filter(p => p.name.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q));
+            const filtered = db.products.filter(p =>
+                String(p.name || '').toLowerCase().includes(q) ||
+                String(p.cat || '').toLowerCase().includes(q)
+            );
             if (!filtered.length) {
                 box.innerHTML = `<div class="p-4 text-xs text-slate-400 text-center">Produk tidak ditemukan. Gunakan tombol Input Manual.</div>`;
             } else {
                 box.innerHTML = filtered.map(p => `
-                    <button type="button" onclick="addToCart('${p.id}'); document.getElementById('kasir-search').value=''; document.getElementById('kasir-quick-results').classList.add('hidden');" class="w-full px-4 py-3 text-left hover:bg-blue-50 flex items-center justify-between transition-colors">
+                    <button type="button" data-prod-id="${p.id}" class="kasir-quick-item w-full px-4 py-3 text-left hover:bg-blue-50 flex items-center justify-between transition-colors">
                         <div>
                             <div class="text-xs font-bold text-slate-800">${p.name}</div>
                             <div class="text-[10px] text-slate-400">${p.cat} • /${p.unit}</div>
                         </div>
                         <span class="text-xs font-extrabold text-blue-600">${formatRp(p.price)}</span>
                     </button>`).join('');
+
+                box.querySelectorAll('.kasir-quick-item').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const prodId = btn.getAttribute('data-prod-id');
+                        addToCart(prodId);
+                        inputEl.value = '';
+                        box.classList.add('hidden');
+                    });
+                });
             }
             box.classList.remove('hidden');
         }
@@ -1989,6 +2101,7 @@
                                             ${['Antri', 'Diproses', 'Selesai', 'Diambil'].map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
                                         </select>
                                         ${o.remaining > 0 ? `<button onclick="openPayModal('${o.id}')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold">Bayar</button>` : ''}
+                                        <button onclick="openEditOrderModal('${o.id}')" class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold">Edit</button>
                                         <button onclick="openReceipt('${o.id}')" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-bold">Nota / Invoice</button>
                                         ${canDelete ? `<button onclick="deleteOrder('${o.id}')" class="p-1.5 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
                                     </div>
@@ -2063,20 +2176,126 @@
             showToast(`Pesanan ${id} dihapus.`, 'info');
         }
 
-        // ================= PELANGGAN =================
-        function renderCustomersTable() {
-            const q = (document.getElementById('cust-search').value || '').toLowerCase();
-            const list = db.customers.filter(c => c.name.toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q));
-            document.getElementById('cust-table-body').innerHTML = list.map(c => `
-                <tr>
-                    <td class="px-4 py-3 font-bold text-slate-800">${c.name}</td>
-                    <td class="px-4 py-3 text-slate-600">${c.phone || '-'}</td>
-                    <td class="px-4 py-3 text-slate-500">${c.addr || '-'}</td>
-                    <td class="px-4 py-3 text-right space-x-2">
-                        <button onclick="editCustomer('${c.id}')" class="text-blue-600 font-bold hover:underline">Edit</button>
-                        <button onclick="deleteCustomer('${c.id}')" class="text-rose-600 font-bold hover:underline">Hapus</button>
-                    </td>
-                </tr>`).join('');
+        // ================= EDIT PESANAN =================
+        function openEditOrderModal(orderId) {
+            const o = db.orders.find(x => x.id === orderId);
+            if (!o) return;
+            editingOrderItems = Array.isArray(o.items) ? JSON.parse(JSON.stringify(o.items)) : [];
+            document.getElementById('edit-order-id').value = o.id;
+            document.getElementById('edit-order-title').textContent = `Edit Pesanan — ${o.id}`;
+            document.getElementById('edit-order-customer').value = o.customer || '';
+            document.getElementById('edit-order-note').value = o.note || '';
+            document.getElementById('edit-order-discount').value = Number(o.discount || 0);
+            document.getElementById('edit-order-method').value = o.method || 'Tunai';
+            document.getElementById('edit-order-paid').value = Number(o.paid || 0);
+
+            const sel = document.getElementById('edit-order-prod-select');
+            sel.innerHTML = `<option value="">-- Pilih Produk --</option>` + db.products.map(p =>
+                `<option value="${p.id}">${p.name} (${formatRp(p.price)}/${p.unit})</option>`
+            ).join('');
+
+            renderEditOrderItems();
+            recalcEditOrderTotals();
+            openModal('edit-order-modal');
+        }
+
+        function renderEditOrderItems() {
+            const box = document.getElementById('edit-order-items-list');
+            if (!editingOrderItems.length) {
+                box.innerHTML = `<div class="p-4 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">Belum ada item. Tambahkan produk atau item manual di atas.</div>`;
+                return;
+            }
+            box.innerHTML = editingOrderItems.map((item, idx) => `
+                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center gap-2">
+                    <input type="text" value="${item.name}" onchange="editingOrderItems[${idx}].name = this.value" class="flex-1 min-w-[160px] px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold">
+                    <input type="number" min="1" value="${item.qty}" oninput="editingOrderItems[${idx}].qty = Math.max(1, parseInt(this.value,10) || 1); recalcEditOrderTotals();" class="w-16 px-2 py-1.5 border border-slate-300 rounded-lg bg-white text-center font-bold">
+                    <input type="number" min="0" value="${item.price}" oninput="editingOrderItems[${idx}].price = Math.max(0, Number(this.value) || 0); recalcEditOrderTotals();" class="w-28 px-2 py-1.5 border border-slate-300 rounded-lg bg-white text-right font-bold">
+                    <div class="w-24 text-right font-extrabold text-blue-600">${formatRp((item.qty || 0) * (item.price || 0))}</div>
+                    <button type="button" onclick="editingOrderItems.splice(${idx},1); renderEditOrderItems(); recalcEditOrderTotals();" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded-lg font-bold">Hapus</button>
+                </div>
+            `).join('');
+        }
+
+        function addItemToEditOrder() {
+            const prodId = document.getElementById('edit-order-prod-select').value;
+            const customName = document.getElementById('edit-order-custom-name').value.trim();
+            const customPrice = Number(document.getElementById('edit-order-custom-price').value) || 0;
+
+            if (prodId) {
+                const p = db.products.find(x => x.id === prodId);
+                if (p) {
+                    editingOrderItems.push({ id: p.id, name: p.name, price: Number(p.price) || 0, unit: p.unit || 'pcs', qty: 1 });
+                }
+            } else if (customName && customPrice > 0) {
+                editingOrderItems.push({ id: 'MAN-' + Date.now(), name: customName, price: customPrice, unit: 'pcs', qty: 1 });
+                document.getElementById('edit-order-custom-name').value = '';
+                document.getElementById('edit-order-custom-price').value = '';
+            } else {
+                showToast('Pilih produk atau isi nama & harga item manual.', 'warning');
+                return;
+            }
+            renderEditOrderItems();
+            recalcEditOrderTotals();
+        }
+
+        function recalcEditOrderTotals() {
+            const subtotal = editingOrderItems.reduce((s, i) => s + (Number(i.qty || 0) * Number(i.price || 0)), 0);
+            const discount = Math.max(0, Number(document.getElementById('edit-order-discount').value) || 0);
+            const total = Math.max(0, subtotal - discount);
+            const paid = Math.max(0, Number(document.getElementById('edit-order-paid').value) || 0);
+            const diff = paid - total;
+
+            document.getElementById('edit-order-subtotal').textContent = formatRp(subtotal);
+            document.getElementById('edit-order-total').textContent = formatRp(total);
+            const lbl = document.getElementById('edit-order-diff-label');
+            const val = document.getElementById('edit-order-diff');
+            if (diff >= 0) {
+                lbl.textContent = 'Kembalian';
+                val.textContent = formatRp(diff);
+                val.className = 'text-lg font-extrabold text-emerald-300';
+            } else {
+                lbl.textContent = 'Sisa Tagihan';
+                val.textContent = formatRp(Math.abs(diff));
+                val.className = 'text-lg font-extrabold text-rose-300';
+            }
+        }
+
+        function saveEditedOrder() {
+            const id = document.getElementById('edit-order-id').value;
+            const o = db.orders.find(x => x.id === id);
+            if (!o) return;
+            if (!editingOrderItems.length) {
+                showToast('Pesanan harus memiliki minimal 1 item.', 'error');
+                return;
+            }
+            const customer = document.getElementById('edit-order-customer').value.trim() || 'Pelanggan Umum';
+            const note = document.getElementById('edit-order-note').value.trim();
+            const discount = Math.max(0, Number(document.getElementById('edit-order-discount').value) || 0);
+            const method = document.getElementById('edit-order-method').value;
+            const paid = Math.max(0, Number(document.getElementById('edit-order-paid').value) || 0);
+            const subtotal = editingOrderItems.reduce((s, i) => s + (Number(i.qty || 0) * Number(i.price || 0)), 0);
+            const total = Math.max(0, subtotal - discount);
+
+            const prevPaid = Number(o.paid || 0);
+            const prevInitial = Number(o.initialPaid !== undefined ? o.initialPaid : prevPaid);
+            const deltaPaid = paid - prevPaid;
+            o.initialPaid = Math.max(0, prevInitial + deltaPaid);
+
+            o.customer = customer;
+            o.note = note;
+            o.items = JSON.parse(JSON.stringify(editingOrderItems));
+            o.discount = discount;
+            o.method = method;
+            o.total = total;
+            o.paid = paid;
+            o.remaining = Math.max(0, total - paid);
+            o.change = Math.max(0, paid - total);
+
+            saveDB();
+            closeModal('edit-order-modal');
+            renderOrders();
+            renderDashboard();
+            showToast(`Pesanan ${id} berhasil diperbarui!`, 'success');
         }
 
         function saveCustomer() {
@@ -2559,12 +2778,17 @@
         }
 
         function openBluetoothPrintPopup() {
-            const content = document.getElementById('receipt-content').innerHTML;
+            const o = db.orders.find(x => x.id === activeReceiptOrderId);
+            const receiptEl = document.getElementById('receipt-content');
+            const content = receiptEl ? receiptEl.innerHTML : '';
             const printBox = document.getElementById('print-frame-container');
-            printBox.innerHTML = `<div style="width:52mm;margin:0 auto;padding:1.5mm 1mm;font-family:monospace;font-size:10.5px;line-height:1.25;color:#000;">${content}</div>`;
+            printBox.innerHTML = `
+                <div style="width:52mm;margin:0 auto;padding:2mm 1.5mm;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;color:#000;letter-spacing:-0.2px;">
+                    ${content}
+                    ${o && o.note ? `<div style="border-top:1px dashed #000;margin-top:4px;padding-top:3px;font-size:9.5px;">Catatan: ${o.note}</div>` : ''}
+                </div>`;
             printBox.classList.remove('hidden');
 
-            // Tutup sebentar tampilan modal agar tidak menutupi area cetak
             const receiptModal = document.getElementById('receipt-modal');
             if (receiptModal) receiptModal.classList.add('hidden');
 
@@ -2738,13 +2962,20 @@
             }) + ' • ' + now.toLocaleTimeString('id-ID');
         }
 
-        window.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded', () => {
             loadDB();
             applyStoreBranding();
             populateLoginUsers();
             updateClock();
             setInterval(updateClock, 1000);
-            lucide.createIcons();
+
+            document.addEventListener('click', (ev) => {
+                const wrapper = document.getElementById('kasir-search-wrapper');
+                const box = document.getElementById('kasir-quick-results');
+                if (wrapper && box && !wrapper.contains(ev.target)) {
+                    box.classList.add('hidden');
+                }
+            });
             // Tarik data terbaru saat dibuka & sinkron otomatis tiap 5 detik (GAS Web App atau URL Sinkron GitHub)
             const hasGas = typeof google !== 'undefined' && google.script && google.script.run;
             const hasSyncUrl = Boolean(db && db.store && String(db.store.syncUrl || '').trim());
