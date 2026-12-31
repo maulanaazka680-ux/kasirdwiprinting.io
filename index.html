@@ -2388,26 +2388,66 @@
 
         function openBluetoothPrintPopup() {
             const content = document.getElementById('receipt-content').innerHTML;
-            const popup = window.open('', '_blank', 'width=340,height=600');
-            if (!popup) {
-                showToast('Popup diblokir browser. Menggunakan cetak langsung.', 'warning');
-                printReceipt58mm();
-                return;
+            const printBox = document.getElementById('print-frame-container');
+            printBox.innerHTML = `<div style="width:54mm;margin:0 auto;padding:2mm 1mm;font-family:monospace;font-size:11px;line-height:1.25;color:#000;">${content}</div>`;
+            printBox.classList.remove('hidden');
+
+            // Tutup sebentar tampilan modal agar tidak menutupi area cetak
+            const receiptModal = document.getElementById('receipt-modal');
+            if (receiptModal) receiptModal.classList.add('hidden');
+
+            setTimeout(() => {
+                window.print();
+                setTimeout(() => {
+                    printBox.classList.add('hidden');
+                    printBox.innerHTML = '';
+                    if (receiptModal) receiptModal.classList.remove('hidden');
+                }, 400);
+            }, 150);
+        }
+
+        function printViaRawBT() {
+            const o = db.orders.find(x => x.id === activeReceiptOrderId);
+            if (!o) return;
+            const line = '--------------------------------\n';
+            const center = (txt) => {
+                const pad = Math.max(0, Math.floor((32 - txt.length) / 2));
+                return ' '.repeat(pad) + txt + '\n';
+            };
+            let text = '';
+            text += center((db.store.name || 'DWI PRINTING').toUpperCase());
+            if (db.store.address) text += center(db.store.address);
+            if (db.store.phone) text += center('Telp: ' + db.store.phone);
+            text += line;
+            text += `No   : ${o.id}\n`;
+            text += `Tgl  : ${o.date} ${o.time}\n`;
+            text += `Order: ${o.cashierName}\n`;
+            if (o.settlementByName) text += `Lunas: ${o.settlementByName}\n`;
+            text += `Plg  : ${o.customer}\n`;
+            text += line;
+            o.items.forEach(i => {
+                text += `${i.name}\n`;
+                const left = `${i.qty} x ${i.price.toLocaleString('id-ID')}`;
+                const right = (i.qty * i.price).toLocaleString('id-ID');
+                const space = Math.max(1, 32 - left.length - right.length);
+                text += left + ' '.repeat(space) + right + '\n';
+            });
+            text += line;
+            if (o.discount) text += `Diskon     : -${o.discount.toLocaleString('id-ID')}\n`;
+            text += `TOTAL      : ${formatRp(o.total)}\n`;
+            text += `Bayar (${o.method}) : ${formatRp(o.paid)}\n`;
+            if (o.remaining > 0) {
+                text += `SISA       : ${formatRp(o.remaining)}\n`;
+            } else {
+                text += `Kembali    : ${formatRp(o.change)}\n`;
             }
-            popup.document.write(`
-                <!DOCTYPE html><html><head><title>Cetak Nota 58mm</title>
-                <style>
-                    @page { size: 58mm auto; margin: 0; }
-                    body { width: 54mm; margin: 0 auto; padding: 8px 4px; font-family: monospace; font-size: 11px; line-height: 1.3; color: #000; }
-                    img { max-width: 44mm; height: auto; display: block; margin: 0 auto 6px auto; }
-                    .no-print { margin-top: 12px; text-align: center; }
-                    @media print { .no-print { display: none; } }
-                </style></head><body>
-                ${content}
-                <div class="no-print"><button onclick="window.print()" style="padding:8px 16px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">Cetak Bluetooth / Thermal</button></div>
-                </body></html>
-            `);
-            popup.document.close();
+            text += line;
+            text += center(db.store.footer || 'Terima Kasih!');
+            text += '\n\n\n';
+
+            const encoded = encodeURIComponent(text);
+            window.location.href = `rawbt:base64,${btoa(unescape(encodeURIComponent(text)))}`;
+            showToast('Mengirim struk ke aplikasi printer Bluetooth (RawBT)...', 'info');
         }
 
         function downloadInvoiceHTML() {
