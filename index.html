@@ -584,6 +584,84 @@
                     <div id="lap-expense-list" class="p-4"></div>
                 </div>
             </section>
+
+            <!-- TAB 7: PENGATURAN TOKO & AKUN -->
+            <section id="tab-pengaturan" class="tab-content flex-1 overflow-y-auto p-4 lg:p-6 hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Profil Toko & Sinkronisasi -->
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i data-lucide="store" class="w-4 h-4 text-blue-600"></i> Profil Toko &amp; Nota
+                        </h3>
+                        <div class="flex items-center gap-4">
+                            <div id="set-logo-preview" class="w-16 h-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                                <i data-lucide="image" class="w-6 h-6 text-slate-300"></i>
+                            </div>
+                            <div class="space-y-1.5 text-xs">
+                                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-bold cursor-pointer">
+                                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> Upload Logo
+                                    <input type="file" accept="image/*" onchange="uploadStoreLogo(event)" class="hidden">
+                                </label>
+                                <button type="button" onclick="removeStoreLogo()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg font-bold">Hapus</button>
+                                <div class="flex items-center gap-2 pt-1">
+                                    <span class="text-slate-500">Ukuran Logo:</span>
+                                    <input type="range" id="set-logo-size" min="36" max="96" value="64" oninput="updateLogoSizePreview()" class="w-28">
+                                    <span id="set-logo-size-val" class="font-bold text-slate-700">64px</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-3 text-xs">
+                            <div><label class="block font-semibold text-slate-600 mb-1">Nama Toko</label><input type="text" id="set-store-name" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></div>
+                            <div><label class="block font-semibold text-slate-600 mb-1">Alamat</label><input type="text" id="set-store-addr" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></div>
+                            <div><label class="block font-semibold text-slate-600 mb-1">No. Telepon / WA</label><input type="text" id="set-store-phone" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></div>
+                            <div><label class="block font-semibold text-slate-600 mb-1">Catatan Footer Nota</label><textarea id="set-store-footer" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></textarea></div>
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">Link Sinkronisasi Otomatis (URL Web App Google Apps Script)</label>
+                                <input type="text" id="set-sync-link" placeholder="Paste URL Web App dari Google Apps Script (berakhiran /exec)" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-[11px]">
+                            </div>
+                            <button onclick="saveStoreSettings()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm">Simpan Pengaturan Toko</button>
+                        </div>
+                    </div>
+
+                    <!-- Kelola Akun & Backup -->
+                    <div class="space-y-6">
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+                            <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                                <i data-lucide="user-cog" class="w-4 h-4 text-blue-600"></i> Kelola Akun &amp; PIN
+                            </h3>
+                            <input type="hidden" id="edit-user-id">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                                <input type="text" id="new-user-name" placeholder="Nama Akun" class="px-3 py-2 border border-slate-300 rounded-lg">
+                                <input type="text" id="new-user-pin" placeholder="PIN (min 4 digit)" maxlength="6" class="px-3 py-2 border border-slate-300 rounded-lg">
+                                <select id="new-user-role" class="px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                                    <option value="kasir">Kasir</option>
+                                    <option value="admin">Admin</option>
+                                </select>
+                            </div>
+                            <div class="flex gap-2">
+                                <button id="btn-save-user" onclick="saveUserAccount()" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs">+ Tambah Akun</button>
+                                <button id="btn-cancel-user" onclick="resetUserForm()" class="hidden px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-bold text-xs">Batal</button>
+                            </div>
+                            <div id="users-list" class="divide-y divide-slate-100 text-xs"></div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+                            <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                                <i data-lucide="database" class="w-4 h-4 text-blue-600"></i> Backup &amp; Restore Data (JSON)
+                            </h3>
+                            <div class="flex flex-wrap gap-2 text-xs">
+                                <button onclick="exportBackupJSON()" class="flex-1 py-2.5 px-4 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-1.5">
+                                    <i data-lucide="download" class="w-4 h-4"></i> Download Backup
+                                </button>
+                                <label class="flex-1 py-2.5 px-4 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                                    <i data-lucide="upload" class="w-4 h-4"></i> Restore Backup
+                                    <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </div>
     </div>
 
