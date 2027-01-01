@@ -2161,46 +2161,6 @@
                     </div>
                 </div>`;
             }).join('');
-
-            // Render rincian pengeluaran sesuai filter tanggal / pencarian
-            const expBadgeEl = document.getElementById('lap-expense-total-badge');
-            if (expBadgeEl) expBadgeEl.textContent = formatRp(exp);
-
-            const expListEl = document.getElementById('lap-expense-list');
-            if (expListEl) {
-                if (!expenses.length) {
-                    expListEl.innerHTML = `<p class="text-slate-400 text-xs text-center py-6">Tidak ada pengeluaran pada periode ini.</p>`;
-                } else {
-                    const sortedExp = [...expenses].sort((a, b) => String(b.date || b.dateKey || '').localeCompare(String(a.date || a.dateKey || '')));
-                    expListEl.innerHTML = `
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left text-xs">
-                                <thead class="bg-rose-50/50 text-rose-700 uppercase font-bold">
-                                    <tr>
-                                        <th class="px-4 py-2.5">Tanggal</th>
-                                        <th class="px-4 py-2.5">Akun / Kasir</th>
-                                        <th class="px-4 py-2.5">Keterangan Pengeluaran</th>
-                                        <th class="px-4 py-2.5 text-right">Nominal</th>
-                                        <th class="px-4 py-2.5 text-right">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-rose-100">
-                                    ${sortedExp.map(e => `
-                                    <tr>
-                                        <td class="px-4 py-2.5 whitespace-nowrap">${e.date || e.dateKey || '-'}</td>
-                                        <td class="px-4 py-2.5 font-semibold text-slate-700">${e.userName || '-'}</td>
-                                        <td class="px-4 py-2.5 text-slate-800">${e.desc || '-'}</td>
-                                        <td class="px-4 py-2.5 text-right font-extrabold text-rose-600">${formatRp(e.amount)}</td>
-                                        <td class="px-4 py-2.5 text-right">
-                                            ${(isAdmin || e.userId === currentUser.id) ? `<button onclick="deleteExpense('${e.id}'); renderLaporan();" class="text-rose-600 font-bold hover:underline">Hapus</button>` : '-'}
-                                        </td>
-                                    </tr>`).join('')}
-                                </tbody>
-                            </table>
-                        </div>
-                    `;
-                }
-            }
             lucide.createIcons();
         }
 
@@ -2663,6 +2623,46 @@
                     </div>
                 </div>`;
             }).join('');
+
+            // Render rincian pengeluaran sesuai filter tanggal / pencarian
+            const expBadgeEl = document.getElementById('lap-expense-total-badge');
+            if (expBadgeEl) expBadgeEl.textContent = formatRp(exp);
+
+            const expListEl = document.getElementById('lap-expense-list');
+            if (expListEl) {
+                if (!expenses.length) {
+                    expListEl.innerHTML = `<p class="text-slate-400 text-xs text-center py-6">Tidak ada pengeluaran pada periode ini.</p>`;
+                } else {
+                    const sortedExp = [...expenses].sort((a, b) => String(b.date || b.dateKey || '').localeCompare(String(a.date || a.dateKey || '')));
+                    expListEl.innerHTML = `
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-rose-50/50 text-rose-700 uppercase font-bold">
+                                    <tr>
+                                        <th class="px-4 py-2.5">Tanggal</th>
+                                        <th class="px-4 py-2.5">Akun / Kasir</th>
+                                        <th class="px-4 py-2.5">Keterangan Pengeluaran</th>
+                                        <th class="px-4 py-2.5 text-right">Nominal</th>
+                                        <th class="px-4 py-2.5 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-rose-100">
+                                    ${sortedExp.map(e => `
+                                    <tr>
+                                        <td class="px-4 py-2.5 whitespace-nowrap">${e.date || e.dateKey || '-'}</td>
+                                        <td class="px-4 py-2.5 font-semibold text-slate-700">${e.userName || '-'}</td>
+                                        <td class="px-4 py-2.5 text-slate-800">${e.desc || '-'}</td>
+                                        <td class="px-4 py-2.5 text-right font-extrabold text-rose-600">${formatRp(e.amount)}</td>
+                                        <td class="px-4 py-2.5 text-right">
+                                            ${(isAdmin || e.userId === currentUser.id) ? `<button onclick="deleteExpense('${e.id}'); renderLaporan();" class="text-rose-600 font-bold hover:underline">Hapus</button>` : '-'}
+                                        </td>
+                                    </tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                }
+            }
             lucide.createIcons();
         }
 
