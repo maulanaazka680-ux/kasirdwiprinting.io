@@ -1842,8 +1842,16 @@
             const qty = Number(document.getElementById('und-qty').value) || 1;
             const price = Number(document.getElementById('und-price').value) || 0;
             const totalSubtotal = Math.ceil((qty * price) / 1000) * 1000;
-            const unitPrice = qty > 0 ? Math.round(totalSubtotal / qty) : price;
-            cart.push({ id: 'UND-' + Date.now(), name, price: unitPrice, unit: 'pcs', qty });
+            cart.push({
+                id: 'UND-' + Date.now(),
+                name,
+                price: totalSubtotal,
+                qty: 1,
+                displayQty: qty,
+                unit: 'pcs',
+                hideUnitPrice: true,
+                totalPrice: totalSubtotal
+            });
             closeModal('undangan-modal');
             renderCart();
             showToast('Undangan ditambahkan ke keranjang.', 'success');
@@ -2654,7 +2662,9 @@
                                         <td class="px-4 py-2.5 text-slate-800">${e.desc || '-'}</td>
                                         <td class="px-4 py-2.5 text-right font-extrabold text-rose-600">${formatRp(e.amount)}</td>
                                         <td class="px-4 py-2.5 text-right">
-                                            ${(isAdmin || e.userId === currentUser.id) ? `<button onclick="deleteExpense('${e.id}'); renderLaporan();" class="text-rose-600 font-bold hover:underline">Hapus</button>` : '-'}
+                                            ${(isAdmin || e.userId === currentUser.id)
+                                                ? `<button onclick="deleteExpense('${e.id}'); renderLaporan();" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>`
+                                                : `<span class="text-slate-300">-</span>`}
                                         </td>
                                     </tr>`).join('')}
                                 </tbody>
@@ -2826,8 +2836,8 @@
                         <div style="margin-bottom:3px;">
                             <div>${i.name}</div>
                             <div style="display:flex;justify-content:space-between;">
-                                <span>${i.qty} x ${Number(i.price).toLocaleString('id-ID')}</span>
-                                <span>${(Number(i.qty) * Number(i.price)).toLocaleString('id-ID')}</span>
+                                <span>${i.hideUnitPrice ? `${i.displayQty || i.qty} ${i.unit || 'pcs'}` : `${i.qty} x ${Number(i.price).toLocaleString('id-ID')}`}</span>
+                                <span>${(i.totalPrice !== undefined ? Number(i.totalPrice) : (Number(i.qty) * Number(i.price))).toLocaleString('id-ID')}</span>
                             </div>
                         </div>
                     `).join('')}
@@ -2879,8 +2889,8 @@
             text += line;
             o.items.forEach(i => {
                 text += `${i.name}\n`;
-                const left = `${i.qty} x ${Number(i.price).toLocaleString('id-ID')}`;
-                const right = (Number(i.qty) * Number(i.price)).toLocaleString('id-ID');
+                const left = i.hideUnitPrice ? `${i.displayQty || i.qty} ${i.unit || 'pcs'}` : `${i.qty} x ${Number(i.price).toLocaleString('id-ID')}`;
+                const right = (i.totalPrice !== undefined ? Number(i.totalPrice) : (Number(i.qty) * Number(i.price))).toLocaleString('id-ID');
                 const space = Math.max(1, 32 - left.length - right.length);
                 text += left + ' '.repeat(space) + right + '\n';
             });
